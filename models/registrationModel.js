@@ -1,29 +1,42 @@
 const sql = require("mssql");
 const { poolPromise } = require("../config/db");
 
-//innser Reg
-
+// Insert Registration + Notification using Stored Procedure
 async function addRegistration({ name, email, phone, course }) {
-  const pool = await poolPromise;
-  const result = await pool
-    .request()
-    .input("Name", sql.NVarChar, name)
-    .input("Email", sql.NVarChar, email)
-    .input("Phone", sql.NVarChar, phone)
-    .input("Course", sql.NVarChar, course)
-    .input("RegisteredAt", sql.DateTime, new Date()) // <-- add RegisteredAt)
-    .query(
-      "INSERT INTO Registrations (Name, Email, Phone,Course,RegisteredAt) VALUES (@Name, @Email, @Phone,@Course,@RegisteredAt)"
-    );
-  return result;
+  try {
+    const pool = await poolPromise;
+
+    const result = await pool
+      .request()
+      .input("Name", sql.NVarChar(100), name)
+      .input("Email", sql.NVarChar(100), email)
+      .input("Phone", sql.NVarChar(20), phone)
+      .input("Course", sql.NVarChar(100), course)
+      .execute("sp_AddRegistrationAndNotify");
+
+    const insertedRecord = result.recordset[0];
+
+    return {
+      success: true,
+      message: "✅ Registration added successfully!",
+      data: insertedRecord,
+    };
+  } catch (err) {
+    console.error("❌ Database Error:", err);
+    return {
+      success: false,
+      message: "Failed to add registration.",
+      error: err.message,
+    };
+  }
 }
 
-//Get All Registrations
+// Get All Registrations
 async function GetAllRegistrations() {
   const pool = await poolPromise;
   const result = await pool
     .request()
-    .query("SELECT * From Registrations ORDER BY Id DESC");
+    .query("SELECT * FROM Registrations ORDER BY Id DESC");
   return result.recordset;
 }
 
